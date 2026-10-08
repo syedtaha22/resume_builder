@@ -95,9 +95,7 @@
 
 \begin{center}
     \textbf{\Huge \scshape {{name}}} \\ \vspace{1pt}
-    \small {{phone}} $|$ \href{mailto:{{email}}}{\underline{{{email}}}} $|$
-    \href{https://linkedin.com/in/{{linkedin}}}{\underline{linkedin.com/in/{{linkedin}}}} $|$
-    \href{https://github.com/{{github}}}{\underline{github.com/{{github}}}}
+    \small {{contact}}
 \end{center}
 
 \section{Education}

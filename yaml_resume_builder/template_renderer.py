@@ -4,6 +4,7 @@ This module contains functionality for rendering LaTeX templates.
 """
 
 import logging
+import re
 from typing import Any, Dict, List, Optional, Set, Union
 
 # Configure logging
@@ -55,8 +56,8 @@ KNOWN_ROOT_FIELDS = {
     "publications",
     "certifications",
 }
-KNOWN_CONTACT_FIELDS = {"phone", "email", "linkedin", "github"}
-KNOWN_EDUCATION_FIELDS = {"school", "location", "degree", "dates"}
+KNOWN_CONTACT_FIELDS = {"phone", "email", "linkedin", "website", "github"}
+KNOWN_EDUCATION_FIELDS = {"school", "location", "degree", "dates", "gpa"}
 KNOWN_EXPERIENCE_FIELDS = {
     "company",
     "role",
@@ -196,6 +197,44 @@ def validate_data(data: Dict[str, Any]) -> None:
     _validate_certifications(data)
 
 
+def _build_contact_line(contact: Dict[str, Any]) -> str:
+    """
+    Build the contact line shown under the name.
+
+    Each field is optional and appears in the order phone, email, LinkedIn, website, GitHub.
+
+    Args:
+        contact (dict): The contact data.
+
+    Returns:
+        str: The LaTeX contact line.
+    """
+    parts: List[str] = []
+    if contact.get("phone"):
+        parts.append(escape_latex(contact["phone"]))
+    if contact.get("email"):
+        email = escape_latex(contact["email"])
+        parts.append(r"\href{mailto:" + email + r"}{\underline{" + email + r"}}")
+    if contact.get("linkedin"):
+        linkedin = escape_latex(contact["linkedin"])
+        parts.append(
+            r"\href{https://linkedin.com/in/"
+            + linkedin
+            + r"}{\underline{linkedin.com/in/"
+            + linkedin
+            + r"}}"
+        )
+    if contact.get("website"):
+        website = escape_latex(contact["website"])
+        parts.append(r"\href{https://" + website + r"}{\underline{" + website + r"}}")
+    if contact.get("github"):
+        github = escape_latex(contact["github"])
+        parts.append(
+            r"\href{https://github.com/" + github + r"}{\underline{github.com/" + github + r"}}"
+        )
+    return " $|$ ".join(parts)
+
+
 def _build_education_section(data: Dict[str, Any]) -> str:
     """Build the education section of the resume.
 
@@ -216,9 +255,10 @@ def _build_education_section(data: Dict[str, Any]) -> str:
             + r"}"
             + "\n"
         )
-        education_section += (
-            r"  {" + escape_latex(edu["degree"]) + r"}{" + escape_latex(edu["dates"]) + r"}" + "\n"
-        )
+        degree = escape_latex(edu["degree"])
+        if edu.get("gpa"):
+            degree += ", GPA: " + escape_latex(edu["gpa"])
+        education_section += r"  {" + degree + r"}{" + escape_latex(edu["dates"]) + r"}" + "\n"
     return education_section
 
 
@@ -322,11 +362,24 @@ def _build_skills_section(data: Dict[str, Any]) -> str:
     )
 
 
+def _emphasize(text: str) -> str:
+    """
+    Convert *text* spans in already escaped text to italics.
+
+    Args:
+        text (str): The escaped text.
+
+    Returns:
+        str: The text with each *span* wrapped in an emphasis command.
+    """
+    return re.sub(r"\*([^*]+)\*", r"\\emph{\1}", text)
+
+
 def _format_achievement_item(achievement: Union[str, Dict[str, Any]]) -> str:
     """Format a single achievement item (supports both old and new formats)."""
     if isinstance(achievement, str):
         # New format: simple string
-        return r"    \resumeItem{" + escape_latex(achievement) + r"}" + "\n"
+        return r"    \resumeItem{" + _emphasize(escape_latex(achievement)) + r"}" + "\n"
     elif isinstance(achievement, dict):
         # Old format: structured object
         achievement_text = ""
@@ -554,14 +607,7 @@ def render_template(
     template_content = template_content.replace("{{name}}", escape_latex(data["name"]))
 
     # Replace contact information
-    template_content = template_content.replace("{{phone}}", escape_latex(data["contact"]["phone"]))
-    template_content = template_content.replace("{{email}}", escape_latex(data["contact"]["email"]))
-    template_content = template_content.replace(
-        "{{linkedin}}", escape_latex(data["contact"]["linkedin"])
-    )
-    template_content = template_content.replace(
-        "{{github}}", escape_latex(data["contact"]["github"])
-    )
+    template_content = template_content.replace("{{contact}}", _build_contact_line(data["contact"]))
 
     # Build and replace sections
     template_content = template_content.replace("{{education}}", _build_education_section(data))

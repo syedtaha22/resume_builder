@@ -367,7 +367,7 @@ def test_render_template_with_extra_fields(caplog: LogCaptureFixture) -> None:
             "email": "test@example.com",
             "linkedin": "testuser",
             "github": "testuser",
-            "website": "https://example.com",  # Extra field in contact
+            "pronouns": "they/them",  # Extra field in contact
             "twitter": "@testuser",  # Extra field in contact
         },
         "education": [
@@ -376,7 +376,7 @@ def test_render_template_with_extra_fields(caplog: LogCaptureFixture) -> None:
                 "location": "Test City, TX",
                 "degree": "Bachelor of Science in Computer Science",
                 "dates": "2020 - 2024",
-                "gpa": "3.9/4.0",  # Extra field in education
+                "minor": "Mathematics",  # Extra field in education
                 "honors": ["Dean's List", "Scholarship"],  # Extra field in education
             }
         ],
@@ -423,9 +423,9 @@ def test_render_template_with_extra_fields(caplog: LogCaptureFixture) -> None:
     # Check that warnings were logged for extra fields
     assert "Unknown field 'title' at root level" in caplog.text
     # Note: 'certifications' is now a known field, so no warning expected
-    assert "Unknown field 'website' in contact section" in caplog.text
+    assert "Unknown field 'pronouns' in contact section" in caplog.text
     assert "Unknown field 'twitter' in contact section" in caplog.text
-    assert "Unknown field 'gpa' in education entry" in caplog.text
+    assert "Unknown field 'minor' in education entry" in caplog.text
     assert "Unknown field 'honors' in education entry" in caplog.text
     assert "Unknown field 'manager' in experience entry" in caplog.text
     assert "Unknown field 'team_size' in experience entry" in caplog.text
@@ -561,3 +561,77 @@ def test_render_template_with_nonexistent_template() -> None:
     assert "555-123-4567" in rendered
     assert "test@example.com" in rendered
     assert "testuser" in rendered
+
+
+def _minimal_data() -> dict:
+    """
+    Build the smallest valid resume data used by the tests below.
+    """
+    return {
+        "name": "Test User",
+        "contact": {"email": "test@example.com"},
+        "education": [],
+        "experience": [],
+        "projects": [],
+        "skills": [],
+    }
+
+
+def test_contact_line_omits_missing_fields() -> None:
+    """
+    Contact fields that are absent should not appear in the header.
+    """
+    rendered = render_template(_minimal_data())
+
+    assert "mailto:test@example.com" in rendered
+    assert "linkedin.com/in/" not in rendered
+    assert "github.com/" not in rendered
+
+
+def test_contact_line_includes_website() -> None:
+    """
+    A website should render as a link between LinkedIn and GitHub.
+    """
+    data = _minimal_data()
+    data["contact"].update({"linkedin": "testuser", "website": "example.com", "github": "gh"})
+
+    rendered = render_template(data)
+
+    assert r"\href{https://example.com}{\underline{example.com}}" in rendered
+    assert (
+        rendered.index("linkedin.com/in/testuser")
+        < rendered.index("https://example.com")
+        < rendered.index("github.com/gh")
+    )
+
+
+def test_education_gpa() -> None:
+    """
+    GPA should follow the degree.
+    """
+    data = _minimal_data()
+    data["education"] = [
+        {
+            "school": "Uni",
+            "location": "City",
+            "degree": "BS in CS",
+            "dates": "2023 - 2027",
+            "gpa": "3.5/4.0",
+        }
+    ]
+
+    rendered = render_template(data)
+
+    assert "BS in CS, GPA: 3.5/4.0" in rendered
+
+
+def test_achievement_emphasis() -> None:
+    """
+    A *span* in an achievement string should render in italics.
+    """
+    data = _minimal_data()
+    data["achievements"] = ["Placed first in the *\u201cOpen Cup\u201d* contest."]
+
+    rendered = render_template(data)
+
+    assert "\\emph{\u201cOpen Cup\u201d}" in rendered
